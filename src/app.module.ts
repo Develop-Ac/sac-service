@@ -7,14 +7,15 @@ import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { S3Module } from './storage/s3.module';
 import { kanbanModule } from './sac/kanban/kanban.module';
+import { MetricsModule } from './metrics/metrics.module';
 
 
 @Module({
 imports: [
     PrismaModule,
     S3Module,
-    kanbanModule
-
+    kanbanModule,
+    MetricsModule,
     PrometheusModule.register({
       defaultMetrics: { enabled: true }, // CPU, memória, event loop, GC
     }),
