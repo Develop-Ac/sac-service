@@ -404,6 +404,7 @@ model sac_kanban {
   notaDevolucao      String?
   credito            String?
   numeroDacte        String?
+  devolutivaSac      String?
   sac_kanban_imagens sac_kanban_imagens[]
 }
 

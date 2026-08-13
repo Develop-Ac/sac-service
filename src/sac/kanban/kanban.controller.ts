@@ -24,6 +24,7 @@ class KanbanItemDto {
   notaDevolucao: string;
   credito: string;
   numeroDacte: string;
+  devolutivaSac: string;
   imagens: string[];
 }
 
@@ -86,7 +87,8 @@ export class kanbanController {
           notaOuCupomFiscal: '',
           notaDevolucao: '',
           credito: '',
-          numeroDacte: ''
+          numeroDacte: '',
+          devolutivaSac: ''
         }
       }
     }

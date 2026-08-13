@@ -48,7 +48,8 @@ export class kanbanRepository {
         notaOuCupomFiscal: data.notaOuCupomFiscal,
         notaDevolucao: data.notaDevolucao,
         credito: data.credito,
-        numeroDacte: data.numeroDacte
+        numeroDacte: data.numeroDacte,
+        devolutivaSac: data.devolutivaSac
       }
     });
 
@@ -99,7 +100,8 @@ export class kanbanRepository {
         notaOuCupomFiscal: data.notaOuCupomFiscal,
         notaDevolucao: data.notaDevolucao,
         credito: data.credito,
-        numeroDacte: data.numeroDacte
+        numeroDacte: data.numeroDacte,
+        devolutivaSac: data.devolutivaSac
       }
     });
 
