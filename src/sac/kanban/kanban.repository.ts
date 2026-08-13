@@ -47,11 +47,11 @@ export class kanbanRepository {
       }
     });
 
-    // Remove imagens antigas relacionadas ao kanban
-    await this.prisma.sac_kanban_imagens.deleteMany({ where: { kanban_id: id } });
-
-    // Salva as novas imagens (se houver)
+    // Só mexe nas imagens quando elas vierem no payload.
+    // Sem essa checagem, um update parcial (ex.: apenas a etapa) apagaria as imagens existentes.
     if (Array.isArray(data.imagens)) {
+      await this.prisma.sac_kanban_imagens.deleteMany({ where: { kanban_id: id } });
+
       for (const imagem of data.imagens) {
         await this.prisma.sac_kanban_imagens.create({
           data: {
@@ -62,7 +62,14 @@ export class kanbanRepository {
       }
     }
     return updated;
-  }  
+  }
+
+  async updateEtapa(id: string, etapa: string) {
+    return this.prisma.sac_kanban.update({
+      where: { id },
+      data: { etapa }
+    });
+  }
 
   async create(data: any) {
     // Cria o kanban sem imagens

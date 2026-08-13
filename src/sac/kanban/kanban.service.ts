@@ -32,7 +32,7 @@ export class kanbanService {
   }
 
   async updateEtapa(id: string, etapa: 'aguardando_atendimento' | 'em_analise' | 'finalizado') {
-    await this.repo.update(id, { etapa });
+    await this.repo.updateEtapa(id, etapa);
     return { ok: true };
   }
 
