@@ -43,7 +43,12 @@ export class kanbanRepository {
         dataSolucao: data.dataSolucao,
         itemReclamado: data.itemReclamado,
         dptoResponsavel: data.dptoResponsavel,
-        etapa: data.etapa
+        etapa: data.etapa,
+        devolucao: data.devolucao,
+        notaOuCupomFiscal: data.notaOuCupomFiscal,
+        notaDevolucao: data.notaDevolucao,
+        credito: data.credito,
+        numeroDacte: data.numeroDacte
       }
     });
 
@@ -89,7 +94,12 @@ export class kanbanRepository {
         dataSolucao: data.dataSolucao,
         itemReclamado: data.itemReclamado,
         dptoResponsavel: data.dptoResponsavel,
-        etapa: data.etapa
+        etapa: data.etapa,
+        devolucao: data.devolucao,
+        notaOuCupomFiscal: data.notaOuCupomFiscal,
+        notaDevolucao: data.notaDevolucao,
+        credito: data.credito,
+        numeroDacte: data.numeroDacte
       }
     });
 

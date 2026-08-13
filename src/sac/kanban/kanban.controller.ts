@@ -19,6 +19,11 @@ class KanbanItemDto {
   itemReclamado: string;
   dptoResponsavel: string;
   etapa: 'aguardando_atendimento' | 'em_analise' | 'finalizado';
+  devolucao: string;
+  notaOuCupomFiscal: string;
+  notaDevolucao: string;
+  credito: string;
+  numeroDacte: string;
   imagens: string[];
 }
 
@@ -76,7 +81,12 @@ export class kanbanController {
           dataSolucao: '',
           itemReclamado: '',
           dptoResponsavel: '',
-          etapa: 'aguardando_atendimento'
+          etapa: 'aguardando_atendimento',
+          devolucao: '',
+          notaOuCupomFiscal: '',
+          notaDevolucao: '',
+          credito: '',
+          numeroDacte: ''
         }
       }
     }
