@@ -1,9 +1,49 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+
+/** Documento do scan-service vinculado ao card. */
+export interface MinionEntrada {
+  docTypeLabel?: string | null;
+  descricao?: string | null;
+}
 
 @Injectable()
 export class kanbanRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  // ------------------------------------------------------------- minion
+
+  async findMinionByKanbanIds(kanbanIds: string[]) {
+    if (kanbanIds.length === 0) return [];
+    return this.prisma.sac_kanban_minion.findMany({
+      where: { sac_kanban_id: { in: kanbanIds } },
+    });
+  }
+
+  /**
+   * Substitui os minions do card: apaga os atuais e grava os novos.
+   * A lista recebida é a verdade — o que não vier nela some.
+   */
+  async salvarMinions(kanbanId: string, minions: MinionEntrada[]) {
+    await this.removerMinion(kanbanId);
+    if (minions.length === 0) return [];
+
+    return this.prisma.sac_kanban_minion.createMany({
+      data: minions.map((m) => ({
+        id: randomUUID(),
+        docTypeLabel: m.docTypeLabel ?? '',
+        descricao: m.descricao ?? '',
+        sac_kanban_id: kanbanId,
+      })),
+    });
+  }
+
+  async removerMinion(kanbanId: string) {
+    return this.prisma.sac_kanban_minion.deleteMany({
+      where: { sac_kanban_id: kanbanId },
+    });
+  }
 
   // As mídias são carregadas pelo kanbanService via MidiasService,
   // que resolve cada anexo em URL pré-assinada do bucket.

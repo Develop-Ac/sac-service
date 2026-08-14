@@ -28,6 +28,8 @@ class KanbanItemDto {
   telefone: string;
   responsavel: string;
   imagens: string[];
+  /** Documentos do scan-service. Aceita lista ou objeto único no PUT; o GET devolve sempre lista. */
+  minion: { docTypeLabel: string; descricao: string }[];
 }
 
 class UpdateEtapaDto {
@@ -92,7 +94,10 @@ export class kanbanController {
           numeroDacte: '',
           devolutivaSac: '',
           telefone: '(11) 99999-0000',
-          responsavel: 'joao.silva'
+          responsavel: 'joao.silva',
+          minion: [
+            { docTypeLabel: 'N.I de Garantia', descricao: '1244' }
+          ]
         }
       }
     }

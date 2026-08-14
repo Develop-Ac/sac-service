@@ -8,6 +8,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { S3Module } from './storage/s3.module';
 import { kanbanModule } from './sac/kanban/kanban.module';
 import { MidiasModule } from './sac/midias/midias.module';
+import { DocumentosModule } from './sac/documentos/documentos.module';
 import { MetricsModule } from './metrics/metrics.module';
 
 
@@ -17,6 +18,7 @@ imports: [
     S3Module,
     kanbanModule,
     MidiasModule,
+    DocumentosModule,
     MetricsModule,
     PrometheusModule.register({
       defaultMetrics: { enabled: true }, // CPU, memória, event loop, GC

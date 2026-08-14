@@ -408,6 +408,7 @@ model sac_kanban {
   responsavel        String?              @db.VarChar(255)
   telefone           String?              @db.VarChar(20)
   sac_kanban_imagens sac_kanban_imagens[]
+  sac_kanban_minion  sac_kanban_minion[]
 }
 
 /// Anexos do card de SAC. Apesar do nome legado, guarda imagem, áudio e vídeo.
@@ -1885,6 +1886,14 @@ model rec_ocorrencia {
   encerrada_por  String?   @db.VarChar(64)
 
   @@index([registrado_em(sort: Desc)], map: "idx_rec_oco_recentes")
+}
+
+model sac_kanban_minion {
+  id            String     @id @db.VarChar(255)
+  docTypeLabel  String     @db.VarChar(255)
+  descricao     String     @db.VarChar(255)
+  sac_kanban_id String     @db.VarChar(255)
+  sac_kanban    sac_kanban @relation(fields: [sac_kanban_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_sac_kanban_minion_sac_kanban")
 }
 
 enum rec_estado_resolucao {
