@@ -5,20 +5,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class kanbanRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  // As mídias são carregadas pelo kanbanService via MidiasService,
+  // que resolve cada anexo em URL pré-assinada do bucket.
   async findMany() {
-    const kanbans = await this.prisma.sac_kanban.findMany();
-    const kanbansWithImagens: Array<typeof kanbans[number] & { imagens: string[] }> = [];
-    for (const k of kanbans) {
-      const imagens = await this.prisma.sac_kanban_imagens.findMany({
-        where: { kanban_id: k.id },
-        select: { imagem: true }
-      });
-      kanbansWithImagens.push({
-        ...k,
-        imagens: imagens.map(i => i.imagem)
-      });
-    }
-    return kanbansWithImagens;
+    return this.prisma.sac_kanban.findMany();
   }
 
   async findById(id: string) {
@@ -53,20 +43,7 @@ export class kanbanRepository {
       }
     });
 
-    // Só mexe nas imagens quando elas vierem no payload.
-    // Sem essa checagem, um update parcial (ex.: apenas a etapa) apagaria as imagens existentes.
-    if (Array.isArray(data.imagens)) {
-      await this.prisma.sac_kanban_imagens.deleteMany({ where: { kanban_id: id } });
-
-      for (const imagem of data.imagens) {
-        await this.prisma.sac_kanban_imagens.create({
-          data: {
-            kanban_id: id,
-            imagem
-          }
-        });
-      }
-    }
+    // As mídias são sincronizadas pelo kanbanService (banco + bucket).
     return updated;
   }
 
@@ -105,17 +82,7 @@ export class kanbanRepository {
       }
     });
 
-    // Salva as imagens (se houver)
-    if (Array.isArray(data.imagens)) {
-      for (const imagem of data.imagens) {
-        await this.prisma.sac_kanban_imagens.create({
-          data: {
-            kanban_id: created.id,
-            imagem
-          }
-        });
-      }
-    }
+    // As mídias são sincronizadas pelo kanbanService (banco + bucket).
     return created;
   }
   async delete(id: string) {

@@ -13,6 +13,8 @@ jest.mock('@aws-sdk/client-s3', () => ({
   GetObjectCommand: jest.fn(),
   ListObjectsV2Command: jest.fn(),
   DeleteObjectCommand: jest.fn(),
+  CreateBucketCommand: jest.fn(),
+  HeadBucketCommand: jest.fn(),
 }));
 
 jest.mock('@aws-sdk/s3-request-presigner', () => ({
