@@ -39,7 +39,9 @@ export class kanbanRepository {
         notaDevolucao: data.notaDevolucao,
         credito: data.credito,
         numeroDacte: data.numeroDacte,
-        devolutivaSac: data.devolutivaSac
+        devolutivaSac: data.devolutivaSac,
+        telefone: data.telefone,
+        responsavel: data.responsavel
       }
     });
 
@@ -78,7 +80,9 @@ export class kanbanRepository {
         notaDevolucao: data.notaDevolucao,
         credito: data.credito,
         numeroDacte: data.numeroDacte,
-        devolutivaSac: data.devolutivaSac
+        devolutivaSac: data.devolutivaSac,
+        telefone: data.telefone,
+        responsavel: data.responsavel
       }
     });
 

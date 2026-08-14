@@ -25,6 +25,8 @@ class KanbanItemDto {
   credito: string;
   numeroDacte: string;
   devolutivaSac: string;
+  telefone: string;
+  responsavel: string;
   imagens: string[];
 }
 
@@ -88,7 +90,9 @@ export class kanbanController {
           notaDevolucao: '',
           credito: '',
           numeroDacte: '',
-          devolutivaSac: ''
+          devolutivaSac: '',
+          telefone: '(11) 99999-0000',
+          responsavel: 'joao.silva'
         }
       }
     }

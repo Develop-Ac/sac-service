@@ -405,6 +405,8 @@ model sac_kanban {
   credito            String?
   numeroDacte        String?
   devolutivaSac      String?
+  responsavel        String?              @db.VarChar(255)
+  telefone           String?              @db.VarChar(20)
   sac_kanban_imagens sac_kanban_imagens[]
 }
 
@@ -1859,6 +1861,30 @@ model ven_venda_casada_itens {
   prazo      String? @db.VarChar(100)
   fornecedor String? @db.VarChar(255)
   marca      String? @db.VarChar(255)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model rec_ocorrencia {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  numero         Int       @unique(map: "uq_rec_oco_numero") @default(autoincrement())
+  chave_cte      String    @db.VarChar(44)
+  cte_numero     String?
+  transportadora String?
+  fornecedor     String?
+  nfs            String[]  @default([])
+  motivos        String[]
+  descricao      String
+  produto        String?
+  codigo_produto String?
+  quantidade     String?
+  providencia    String?
+  conferente     String?
+  registrado_por String    @db.VarChar(64)
+  registrado_em  DateTime  @default(dbgenerated("(now() AT TIME ZONE 'America/Cuiaba'::text)")) @db.Timestamp(6)
+  encerrada_em   DateTime? @db.Timestamp(6)
+  encerrada_por  String?   @db.VarChar(64)
+
+  @@index([registrado_em(sort: Desc)], map: "idx_rec_oco_recentes")
 }
 
 enum rec_estado_resolucao {
