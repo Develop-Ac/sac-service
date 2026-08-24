@@ -1,11 +1,15 @@
 // src/main.ts
 import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module';
-import helmet from 'helmet';
+import fastifyHelmet from '@fastify/helmet';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import * as bodyParser from 'body-parser';
 // (opcional, mas recomendado quando usa cookies/autenticação)
-import cookieParser from 'cookie-parser';
+import fastifyCookie from '@fastify/cookie';
+import fastifyMultipart from '@fastify/multipart';
+
+const BODY_LIMIT_BYTES = 25 * 1024 * 1024; // 25mb
+const MAX_UPLOAD_MB = Number(process.env.S3_MAX_UPLOAD_MB || 100);
 
 function parseOrigins(env?: string): (string | RegExp)[] {
   if (!env) return [];
@@ -34,29 +38,45 @@ function isAllowedOrigin(origin: string | undefined, allowed: (string | RegExp)[
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
-
-  // Se estiver atrás de proxy reverso (Nginx/Traefik) e usar cookies Secure, habilite:
-  // app.set('trust proxy', 1);
-
-  app.use(cookieParser());
-
-  app.use(
-    helmet({
-      contentSecurityPolicy: false,     // necessário para swagger-ui
-      crossOriginEmbedderPolicy: false, // evita bloqueio de assets
-    }),
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    // bodyLimit substitui o bodyParser.json/urlencoded({ limit: '25mb' })
+    new FastifyAdapter({ bodyLimit: BODY_LIMIT_BYTES }),
+    { bufferLogs: true },
   );
 
-  app.use(['/docs', '/docs-json'], (req, res, next) => {
+  // Se estiver atrás de proxy reverso (Nginx/Traefik) e usar cookies Secure, habilite:
+  // new FastifyAdapter({ bodyLimit: BODY_LIMIT_BYTES, trustProxy: 1 })
+
+  await app.register(fastifyCookie);
+
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: false,     // necessário para swagger-ui
+    crossOriginEmbedderPolicy: false, // evita bloqueio de assets
+  });
+
+  // Uploads multipart em memória: o buffer vai direto pro MinIO, sem passar por disco.
+  await app.register(fastifyMultipart, {
+    limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024 },
+    throwFileSizeLimit: true,
+  });
+
+  const fastify = app.getHttpAdapter().getInstance();
+
+  // Basic Auth do Swagger (/docs e /docs-json, incluindo assets).
+  fastify.addHook('onRequest', async (req, reply) => {
+    const url = req.url ?? '';
+    if (!url.startsWith('/docs')) return;
+
     const authHeader = req.headers.authorization;
 
     const user = 'admin';
     const password = 'Ac@2025acesso';
 
     if (!authHeader || !authHeader.startsWith('Basic ')) {
-      res.setHeader('WWW-Authenticate', 'Basic realm="Swagger"');
-      return res.status(401).send('Autenticação necessária');
+      reply.header('WWW-Authenticate', 'Basic realm="Swagger"');
+      await reply.status(401).send('Autenticação necessária');
+      return reply;
     }
 
     const base64Credentials = authHeader.split(' ')[1];
@@ -65,11 +85,10 @@ async function bootstrap() {
     const [inputUser, inputPassword] = credentials.split(':');
 
     if (inputUser !== user || inputPassword !== password) {
-      res.setHeader('WWW-Authenticate', 'Basic realm="Swagger"');
-      return res.status(401).send('Usuário ou senha inválidos');
+      reply.header('WWW-Authenticate', 'Basic realm="Swagger"');
+      await reply.status(401).send('Usuário ou senha inválidos');
+      return reply;
     }
-
-    next();
   });
 
   const allowedOrigins = parseOrigins(process.env.CORS_ORIGIN);
@@ -96,14 +115,13 @@ async function bootstrap() {
     maxAge: 86400, // cache do preflight por 1 dia
   });
 
-  // Garante Vary: Origin (útil se usar origin dinâmico/função)
-  app.use((req, res, next) => {
-    res.setHeader('Vary', 'Origin');
-    next();
+  // Garante Vary: Origin (útil se usar origin dinâmico/função).
+  // Só define quando o @fastify/cors ainda não tiver definido, para não duplicar.
+  fastify.addHook('onSend', async (_req, reply) => {
+    if (!reply.getHeader('Vary')) {
+      reply.header('Vary', 'Origin');
+    }
   });
-
-  app.use(bodyParser.json({ limit: '25mb' }));
-  app.use(bodyParser.urlencoded({ limit: '25mb', extended: true }));
 
   // (opcional) prefixo global
   // app.setGlobalPrefix('api');

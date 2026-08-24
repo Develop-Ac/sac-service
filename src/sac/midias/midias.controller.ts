@@ -10,8 +10,9 @@ import {
   UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FastifyFilesInterceptor } from '../../common/interceptors/fastify-files.interceptor';
 import { ApiBody, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { UploadedFileData } from '../../common/types/uploaded-file';
 import { MidiasService } from './midias.service';
 
 const MAX_ARQUIVOS_POR_REQUISICAO = 20;
@@ -22,7 +23,7 @@ export class MidiasController {
   constructor(private readonly service: MidiasService) {}
 
   @Post('kanban/:kanbanId')
-  @UseInterceptors(FilesInterceptor('arquivos', MAX_ARQUIVOS_POR_REQUISICAO))
+  @UseInterceptors(FastifyFilesInterceptor('arquivos', MAX_ARQUIVOS_POR_REQUISICAO))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Envia anexos de um card para o bucket',
@@ -43,7 +44,7 @@ export class MidiasController {
   @ApiResponse({ status: 201, description: 'Mídias enviadas, com URL pré-assinada de cada uma' })
   async enviar(
     @Param('kanbanId') kanbanId: string,
-    @UploadedFiles() arquivos: Express.Multer.File[] = [],
+    @UploadedFiles() arquivos: UploadedFileData[] = [],
   ) {
     const midias = await this.service.enviarArquivos(kanbanId, arquivos ?? []);
     return { ok: true, total: midias.length, midias };

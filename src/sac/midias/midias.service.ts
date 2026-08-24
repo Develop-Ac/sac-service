@@ -7,6 +7,7 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import type { UploadedFileData } from '../../common/types/uploaded-file';
 import { S3Service } from '../../storage/s3.service';
 import { MidiasRepository, NovaMidiaRow } from './midias.repository';
 import {
@@ -51,7 +52,7 @@ export class MidiasService {
   // ---------------------------------------------------------------- upload
 
   /** Upload multipart (imagem, áudio ou vídeo) vindo do controller. */
-  async enviarArquivos(kanbanId: string, arquivos: Express.Multer.File[]): Promise<Midia[]> {
+  async enviarArquivos(kanbanId: string, arquivos: UploadedFileData[]): Promise<Midia[]> {
     if (!arquivos?.length) {
       throw new BadRequestException('Nenhum arquivo enviado no campo "arquivos".');
     }
