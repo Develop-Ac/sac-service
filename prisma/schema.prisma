@@ -147,6 +147,8 @@ model com_cotacao_itens_for {
   qtd_sugerida   Int?            @default(0)
   ref_fornecedor String?         @db.VarChar(255)
   observacao     String?         @db.VarChar(255)
+  ipi            Decimal?        @db.Decimal(10, 2)
+  icms           Boolean?
   cotacao        com_cotacao_for @relation(fields: [pedido_cotacao, for_codigo], references: [pedido_cotacao, for_codigo], onDelete: Cascade)
 
   @@index([pedido_cotacao, for_codigo])
@@ -171,6 +173,7 @@ model com_pedido {
   garantia_qtd_produtos  Int?
   garantia_valor         Decimal?                 @db.Decimal(15, 2)
   garantia_verificada_em DateTime?                @db.Timestamp(6)
+  previsao_chegada       DateTime?                @db.Timestamptz(6)
   itens                  com_pedido_itens[]
   com_pedido_nfe_vinculo com_pedido_nfe_vinculo[]
 
@@ -204,6 +207,8 @@ model com_pedido_itens {
   status_item_por  String?    @db.VarChar(120)
   status_item_em   DateTime?  @db.Timestamp(6)
   quantidade_real  Boolean    @default(false)
+  ipi              Decimal?   @db.Decimal(10, 2)
+  icms             Boolean?
   pedido           com_pedido @relation(fields: [pedido_id], references: [id], onDelete: Cascade)
 
   @@unique([pedido_id, pro_codigo, for_codigo])
@@ -407,6 +412,7 @@ model sac_kanban {
   devolutivaSac      String?
   responsavel        String?              @db.VarChar(255)
   telefone           String?              @db.VarChar(20)
+  quemCriou          String?
   sac_kanban_imagens sac_kanban_imagens[]
   sac_kanban_minion  sac_kanban_minion[]
 }
@@ -1841,49 +1847,31 @@ model ven_meta_vendedor {
   @@unique([rep_codigo, ano, mes], map: "uq_ven_meta_vendedor_periodo")
 }
 
-model ven_venda_casada {
-  id            Int      @id @default(autoincrement())
-  nome_vendedor String?  @db.VarChar(255)
-  carro         String?  @db.VarChar(255)
-  ano           Int?
-  observacao    String?
-  cliente       String?  @db.VarChar(255)
-  numero        String?  @db.VarChar(50)
-  imagem        String?
-  status        String?  @db.VarChar(50)
-  pecas         String[]
-  pecas_cotadas String[]
-}
-
-model ven_venda_casada_itens {
-  id         Int     @id @default(autoincrement())
-  nome       String  @db.VarChar(255)
-  valor      Float   @db.Real
-  prazo      String? @db.VarChar(100)
-  fornecedor String? @db.VarChar(255)
-  marca      String? @db.VarChar(255)
-}
-
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model rec_ocorrencia {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  numero         Int       @unique(map: "uq_rec_oco_numero") @default(autoincrement())
-  chave_cte      String    @db.VarChar(44)
-  cte_numero     String?
-  transportadora String?
-  fornecedor     String?
-  nfs            String[]  @default([])
-  motivos        String[]
-  descricao      String
-  produto        String?
-  codigo_produto String?
-  quantidade     String?
-  providencia    String?
-  conferente     String?
-  registrado_por String    @db.VarChar(64)
-  registrado_em  DateTime  @default(dbgenerated("(now() AT TIME ZONE 'America/Cuiaba'::text)")) @db.Timestamp(6)
-  encerrada_em   DateTime? @db.Timestamp(6)
-  encerrada_por  String?   @db.VarChar(64)
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  numero              Int                   @unique(map: "uq_rec_oco_numero") @default(autoincrement())
+  chave_cte           String                @db.VarChar(44)
+  cte_numero          String?
+  transportadora      String?
+  fornecedor          String?
+  nfs                 String[]              @default([])
+  motivos             String[]              @default([])
+  descricao           String                @default("")
+  produto             String?
+  codigo_produto      String?
+  quantidade          String?
+  providencia         String?
+  conferente          String?
+  registrado_por      String                @db.VarChar(64)
+  registrado_em       DateTime              @default(dbgenerated("(now() AT TIME ZONE 'America/Cuiaba'::text)")) @db.Timestamp(6)
+  encerrada_em        DateTime?             @db.Timestamp(6)
+  encerrada_por       String?               @db.VarChar(64)
+  encerramento_texto  String?
+  aberta_em           DateTime?             @db.Timestamp(6)
+  aberta_por          String?               @db.VarChar(64)
+  token               String                @unique(map: "uq_rec_oco_token") @default(dbgenerated("upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 12))")) @db.Char(12)
+  rec_ocorrencia_foto rec_ocorrencia_foto[]
 
   @@index([registrado_em(sort: Desc)], map: "idx_rec_oco_recentes")
 }
@@ -1894,6 +1882,462 @@ model sac_kanban_minion {
   descricao     String     @db.VarChar(255)
   sac_kanban_id String     @db.VarChar(255)
   sac_kanban    sac_kanban @relation(fields: [sac_kanban_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_sac_kanban_minion_sac_kanban")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model api_idempotencia {
+  empresa      Int       @db.SmallInt
+  chave        String    @db.VarChar(128)
+  credencial   String    @db.VarChar(60)
+  hash_payload String    @db.Char(64)
+  reserva      String    @db.Uuid
+  estado       String    @db.Char(1)
+  orcamento    Int?
+  criada_em    DateTime  @default(now()) @db.Timestamptz(6)
+  concluida_em DateTime? @db.Timestamptz(6)
+
+  @@id([empresa, chave], map: "api_idempotencia_pk")
+}
+
+model avi_preferencia {
+  usuario_id    String    @id @db.VarChar(36)
+  desktop       Boolean   @default(true)
+  som           Boolean   @default(true)
+  silenciar_ate DateTime? @db.Timestamp(6)
+  updated_at    DateTime  @default(now()) @db.Timestamp(6)
+}
+
+model com_pedido_intranet_celta {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pedido_celta    Int      @unique(map: "uq_com_pedido_celta")
+  pedido_intranet String   @unique(map: "uq_com_pedido_intranet")
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([pedido_intranet], map: "idx_com_pedido_intranet_celta_intranet")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model est_regua_financeira_snapshot {
+  id                    Int      @id @default(autoincrement())
+  competencia           DateTime @unique(map: "uq_regua_competencia") @db.Date
+  data_execucao_modelo  DateTime @db.Timestamp(6)
+  excesso_total         Decimal  @db.Decimal(14, 2)
+  excesso_estocaveis    Decimal  @db.Decimal(14, 2)
+  excesso_sob_encomenda Decimal  @db.Decimal(14, 2)
+  itens_acima_max       Int
+  estoque_total_custo   Decimal  @db.Decimal(14, 2)
+  taxa_am               Decimal  @default(0.0245) @db.Decimal(6, 4)
+  juros_teorico_mes     Decimal? @default(dbgenerated("(excesso_total * taxa_am)")) @db.Decimal(12, 2)
+  criado_em             DateTime @default(now()) @db.Timestamp(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model rec_impressora {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome           String    @unique(map: "rec_impressora_nome_unico")
+  local          String?
+  host           String
+  porta          Int       @default(9100)
+  dpi            Int       @default(203)
+  midia_atual    String    @default("10x15")
+  ativa          Boolean   @default(true)
+  padrao         Boolean   @default(false)
+  observacao     String?
+  criada_em      DateTime  @default(dbgenerated("(now() AT TIME ZONE 'America/Cuiaba'::text)")) @db.Timestamp(6)
+  criada_por     String
+  atualizada_em  DateTime? @db.Timestamp(6)
+  atualizada_por String?
+  ajuste_x_mm    Decimal   @default(0) @db.Decimal(4, 1)
+  ajuste_y_mm    Decimal   @default(0) @db.Decimal(4, 1)
+
+  @@unique([host, porta], map: "rec_impressora_destino_unico")
+}
+
+model rec_ml_compra {
+  order_id           BigInt    @id
+  pack_id            BigInt?
+  status             String    @db.VarChar(32)
+  data_criacao       DateTime  @db.Timestamptz(6)
+  data_fechamento    DateTime? @db.Timestamptz(6)
+  valor_total        Decimal   @db.Decimal(15, 2)
+  moeda              String    @db.VarChar(8)
+  vendedor_id        BigInt?
+  vendedor_nick      String?
+  itens              Json      @default("[]")
+  shipping_id        BigInt?
+  envio_status       String?   @db.VarChar(32)
+  envio_substatus    String?   @db.VarChar(64)
+  tracking_number    String?
+  tracking_method    String?
+  logistic_type      String?   @db.VarChar(32)
+  data_envio         DateTime? @db.Timestamptz(6)
+  data_entrega       DateTime? @db.Timestamptz(6)
+  tags               String[]  @default([])
+  sincronizado_em    DateTime  @db.Timestamptz(6)
+  criado_em          DateTime  @default(now()) @db.Timestamptz(6)
+  atualizado_em      DateTime  @default(now()) @db.Timestamptz(6)
+  conferido_em       DateTime? @db.Timestamptz(6)
+  conferido_por      String?   @db.VarChar(64)
+  pedido_interno     Int?
+  pagamento          Json?
+  previsao_entrega   DateTime? @db.Timestamptz(6)
+  endereco_entrega   String?
+  raw_order          Json?
+  raw_envio          Json?
+  nfe_chave          String?   @db.VarChar(44)
+  nfe_vinculo_origem String?   @db.VarChar(8)
+  nfe_vinculada_em   DateTime? @db.Timestamptz(6)
+
+  @@index([data_criacao(sort: Desc)], map: "idx_rec_ml_compra_data_criacao")
+  @@index([envio_status], map: "idx_rec_ml_compra_envio_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model rec_ml_integracao {
+  id              Int       @id @default(1) @db.SmallInt
+  ml_user_id      BigInt?
+  access_token    String?
+  refresh_token   String?
+  token_expira_em DateTime? @db.Timestamptz(6)
+  ultima_sync_em  DateTime? @db.Timestamptz(6)
+  ultimo_erro     String?
+  atualizado_em   DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model rec_ocorrencia_foto {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ocorrencia_id  String?         @db.Uuid
+  waha_msg_id    String          @unique(map: "uq_rec_foto_msg")
+  chat_id        String
+  autor          String?
+  legenda        String?
+  bucket         String
+  object_key     String
+  mimetype       String
+  tamanho_bytes  BigInt
+  filehash       String?
+  enviada_em     DateTime        @db.Timestamp(6)
+  capturada_em   DateTime        @default(dbgenerated("(now() AT TIME ZONE 'America/Cuiaba'::text)")) @db.Timestamp(6)
+  vinculada_em   DateTime?       @db.Timestamp(6)
+  vinculada_por  String?         @db.VarChar(64)
+  origem_vinculo String?         @db.VarChar(12)
+  rec_ocorrencia rec_ocorrencia? @relation(fields: [ocorrencia_id], references: [id], onUpdate: NoAction)
+
+  @@unique([bucket, object_key], map: "uq_rec_foto_objeto")
+}
+
+model ven_encomenda_pecas {
+  id                                     Int                                      @id(map: "ven_venda_casada_pkey") @default(autoincrement())
+  nome_vendedor                          String?                                  @db.VarChar(255)
+  carro                                  String?                                  @db.VarChar(255)
+  ano                                    Int?
+  observacao                             String?
+  cliente                                String?                                  @db.VarChar(255)
+  numero                                 String?                                  @db.VarChar(50)
+  imagem                                 String?
+  status                                 String?                                  @db.VarChar(50)
+  created_at                             DateTime?                                @default(now()) @db.Date
+  ven_encomenda_pecas_anexos             ven_encomenda_pecas_anexos[]
+  ven_encomenda_pecas_itens_cotados      ven_encomenda_pecas_itens_cotados[]
+  ven_encomenda_pecas_itens_encomendados ven_encomenda_pecas_itens_encomendados[]
+}
+
+model ven_encomenda_pecas_anexos {
+  id                  String              @id(map: "pk_ven_enc_pecas_anexos") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ven_encomenda_id    Int
+  anexo               String              @db.VarChar(500)
+  tipo                String?
+  ven_encomenda_pecas ven_encomenda_pecas @relation(fields: [ven_encomenda_id], references: [id], onDelete: Cascade, map: "fk_ven_enc_pecas_anexos_encomenda")
+
+  @@index([ven_encomenda_id], map: "idx_ven_enc_pecas_anexos_encomenda_id")
+}
+
+model ven_encomenda_pecas_itens_cotados {
+  id                  Int                  @id(map: "ven_venda_casada_itens_pkey") @default(autoincrement())
+  nome                String               @db.VarChar(255)
+  valor               Float                @db.Real
+  prazo               String?              @db.VarChar(100)
+  fornecedor          String?              @db.VarChar(255)
+  marca               String?              @db.VarChar(255)
+  encomenda_pecas_id  Int?
+  transpostadora      String?
+  autorizado          Boolean?
+  ven_encomenda_pecas ven_encomenda_pecas? @relation(fields: [encomenda_pecas_id], references: [id], onDelete: Cascade, map: "fk_ven_enc_pecas_itens_cotados_encomenda")
+
+  @@index([encomenda_pecas_id], map: "idx_ven_enc_pecas_itens_cotados_encomenda_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ven_encomenda_pecas_itens_encomendados {
+  id                  String              @id(map: "pk_ven_enc_pecas_itens") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  encomenda_pecas_id  Int
+  pro_codigo          Int
+  pro_descricao       String              @db.VarChar(255)
+  referencia          String?             @db.VarChar(60)
+  quantidade          Int                 @default(1)
+  ven_encomenda_pecas ven_encomenda_pecas @relation(fields: [encomenda_pecas_id], references: [id], onDelete: Cascade, map: "fk_ven_enc_pecas_itens_encomenda")
+
+  @@index([encomenda_pecas_id], map: "idx_ven_enc_pecas_itens_encomenda_id")
+}
+
+model ven_fila_tarefa {
+  id              String    @id
+  tipo            String
+  cli_codigo      Int
+  cli_nome        String?
+  rep_codigo      Int?
+  rep_nome        String?
+  curva           String?
+  motivo_geracao  String?
+  gerada_em       DateTime  @default(now()) @db.Timestamptz(6)
+  prazo_em        DateTime  @db.Timestamptz(6)
+  status          String    @default("ABERTA")
+  escalada_em     DateTime? @db.Timestamptz(6)
+  concluida_em    DateTime? @db.Timestamptz(6)
+  conclusao_sinal String?
+  conclusao_obs   String?
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([cli_codigo], map: "idx_ven_fila_tarefa_cli")
+  @@index([gerada_em], map: "idx_ven_fila_tarefa_gerada")
+  @@index([rep_codigo, status], map: "idx_ven_fila_tarefa_rep_status")
+  @@index([status, prazo_em], map: "idx_ven_fila_tarefa_status_prazo")
+}
+
+model ven_orcamento {
+  id                 String               @id
+  numero             Int                  @unique @default(autoincrement())
+  empresa            Int                  @default(3)
+  cli_codigo         Int
+  cli_nome           String?
+  tabela_preco       String?
+  rep_codigo         Int?
+  rep_nome           String?
+  status             String               @default("RASCUNHO")
+  validade           DateTime?            @db.Date
+  observacao         String?
+  subtotal           Decimal              @default(0) @db.Decimal(15, 2)
+  desconto_total     Decimal              @default(0) @db.Decimal(15, 2)
+  total              Decimal              @default(0) @db.Decimal(15, 2)
+  desc_pct           Decimal              @default(0) @db.Decimal(6, 4)
+  acima_alcada       Boolean              @default(false)
+  bolsa_pct_antes    Decimal?             @db.Decimal(6, 4)
+  bolsa_pct_depois   Decimal?             @db.Decimal(6, 4)
+  aprovado_por       String?
+  aprovado_em        DateTime?            @db.Timestamptz(6)
+  enviado_em         DateTime?            @db.Timestamptz(6)
+  desfecho_em        DateTime?            @db.Timestamptz(6)
+  desfecho_motivo    String?
+  desfecho_ref       String?
+  usuario_id         String?
+  usuario_nome       String?
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  entregue_canal     String?
+  entregue_em        DateTime?            @db.Timestamptz(6)
+  ven_orcamento_item ven_orcamento_item[]
+
+  @@index([cli_codigo], map: "idx_ven_orcamento_cli")
+  @@index([created_at], map: "idx_ven_orcamento_created")
+  @@index([rep_codigo, status], map: "idx_ven_orcamento_rep_status")
+}
+
+model ven_orcamento_b2b {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderNumber             String                    @db.VarChar(50)
+  userId                  String                    @db.VarChar(100)
+  createdAt               DateTime                  @default(now()) @db.Timestamptz(6)
+  pedidoId                String?                   @db.VarChar(100)
+  comprador               String?                   @db.VarChar(200)
+  status                  String                    @default("PENDING") @db.VarChar(30)
+  ven_orcamento_b2b_itens ven_orcamento_b2b_itens[]
+
+  @@index([userId], map: "idx_orc_b2b_user")
+}
+
+model ven_orcamento_b2b_itens {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ven_orcamento_b2b_id String            @db.Uuid
+  pro_codigo           Int
+  quantidade           Int
+  promocao             String?           @db.VarChar(100)
+  ven_orcamento_b2b    ven_orcamento_b2b @relation(fields: [ven_orcamento_b2b_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([ven_orcamento_b2b_id], map: "idx_orc_b2b_itens_orc")
+}
+
+model ven_orcamento_desfecho {
+  id           String    @id
+  empresa      Int       @default(3)
+  orcamento    Int
+  emissao      DateTime? @db.Date
+  cli_codigo   Int
+  cli_nome     String?
+  rep_codigo   Int?
+  rep_nome     String?
+  total        Decimal   @default(0) @db.Decimal(15, 2)
+  motivo       String
+  observacao   String?
+  usuario_id   String?
+  usuario_nome String?
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([empresa, orcamento], map: "uq_ven_orc_desfecho_orcamento")
+  @@index([cli_codigo], map: "idx_ven_orc_desfecho_cli")
+  @@index([created_at], map: "idx_ven_orc_desfecho_created")
+  @@index([motivo], map: "idx_ven_orc_desfecho_motivo")
+  @@index([rep_codigo], map: "idx_ven_orc_desfecho_rep")
+}
+
+model ven_orcamento_item {
+  id                 String        @id
+  orcamento_id       String
+  item               Int
+  pro_codigo         Int
+  descricao          String?
+  referencia         String?
+  unidade            String?
+  quantidade         Decimal       @default(1) @db.Decimal(15, 3)
+  preco_tabela       Decimal       @db.Decimal(15, 2)
+  tabela_coluna      String?
+  preco_unit         Decimal       @db.Decimal(15, 2)
+  desc_pct           Decimal       @default(0) @db.Decimal(6, 4)
+  total              Decimal       @db.Decimal(15, 2)
+  custo_ref          Decimal?      @db.Decimal(15, 2)
+  classe             String?
+  mix                Int?
+  faixa              String?
+  markup_regua       Decimal?      @db.Decimal(6, 3)
+  desc_max_pct       Decimal?      @db.Decimal(6, 4)
+  preco_minimo       Decimal?      @db.Decimal(15, 2)
+  acima_alcada       Boolean       @default(false)
+  estoque_disponivel Decimal?      @db.Decimal(15, 3)
+  substituto_de      Int?
+  observacao         String?
+  promocao_codigo    Int?
+  promocao_fim       DateTime?     @db.Date
+  ven_orcamento      ven_orcamento @relation(fields: [orcamento_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([orcamento_id], map: "idx_ven_orcamento_item_orc")
+  @@index([pro_codigo], map: "idx_ven_orcamento_item_pro")
+}
+
+model ven_produto_relacionado {
+  pro_codigo      Int
+  pro_relacionado Int
+  juntos          Int
+  base            Int
+  suporte_pct     Decimal  @db.Decimal(6, 4)
+  calculado_em    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([pro_codigo, pro_relacionado])
+}
+
+model ven_regua_atacado {
+  id         Int      @id @default(autoincrement())
+  classe     String
+  faixa      String
+  markup     Decimal  @db.Decimal(6, 3)
+  desc_max   Decimal  @db.Decimal(5, 4)
+  ativo      Boolean  @default(true)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([classe, faixa], map: "uq_ven_regua_atacado")
+}
+
+model ven_regua_item_excecao {
+  pro_codigo  Int       @id
+  classe      String
+  desc_max    Decimal?  @db.Decimal(5, 4)
+  motivo      String?
+  vigente_ate DateTime? @db.Date
+  criado_por  String?
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ven_regua_volume {
+  id         Int      @id @default(autoincrement())
+  qtd_min    Int      @unique
+  fracao     Decimal  @db.Decimal(5, 4)
+  ativo      Boolean  @default(true)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model ven_resgate {
+  id                       String    @id
+  cli_codigo               Int
+  cli_nome                 String?
+  rep_codigo               Int?
+  rep_nome                 String?
+  curva                    String?
+  faturamento_total        Decimal   @default(0) @db.Decimal(15, 2)
+  dias_sem_compra_abertura Int?
+  aberto_em                DateTime  @default(now()) @db.Timestamptz(6)
+  estagio                  String    @default("A_CONTATAR")
+  contatado_em             DateTime? @db.Timestamptz(6)
+  proposta_em              DateTime? @db.Timestamptz(6)
+  fechado_em               DateTime? @db.Timestamptz(6)
+  sla_em                   DateTime? @db.Timestamptz(6)
+  sla_cumprido             Boolean?
+  created_at               DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([cli_codigo], map: "idx_ven_resgate_cli")
+  @@index([fechado_em], map: "idx_ven_resgate_fechado")
+  @@index([rep_codigo, estagio], map: "idx_ven_resgate_rep_estagio")
+}
+
+model ven_subgrupo_relacionado {
+  subgrp_codigo   Int
+  pro_relacionado Int
+  juntos          Int
+  base            Int
+  suporte_pct     Decimal  @db.Decimal(6, 4)
+  calculado_em    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([subgrp_codigo, pro_relacionado])
+}
+
+model ven_wa_contato {
+  id         String   @id
+  chave      String   @unique(map: "uq_ven_wa_contato_chave")
+  telefone   String
+  cli_codigo Int
+  cli_nome   String?
+  origem     String   @default("SEED_ERP")
+  criado_por String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([cli_codigo], map: "idx_ven_wa_contato_cli")
+}
+
+model ven_wa_mensagem {
+  id            String   @id
+  message_id    String
+  sessao        String
+  rep_codigo    Int?
+  chat_telefone String
+  chave         String
+  cli_codigo    Int?
+  direcao       String
+  tipo          String?
+  timestamp     DateTime @db.Timestamptz(6)
+  ack           Int?
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([sessao, message_id], map: "uq_ven_wa_msg_sessao_id")
+  @@index([chave], map: "idx_ven_wa_msg_chave")
+  @@index([cli_codigo, direcao, timestamp], map: "idx_ven_wa_msg_cli_dir_ts")
+  @@index([sessao, timestamp], map: "idx_ven_wa_msg_sessao_ts")
 }
 
 enum rec_estado_resolucao {

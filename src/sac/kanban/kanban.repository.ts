@@ -81,7 +81,10 @@ export class kanbanRepository {
         numeroDacte: data.numeroDacte,
         devolutivaSac: data.devolutivaSac,
         telefone: data.telefone,
-        responsavel: data.responsavel
+        responsavel: data.responsavel,
+        // Quem abriu não muda depois; só grava se vier no payload (e não
+        // vazio) para um update parcial não apagar o valor original.
+        quemCriou: typeof data.quemCriou === 'string' && data.quemCriou.trim() ? data.quemCriou : undefined
       }
     });
 
@@ -122,7 +125,10 @@ export class kanbanRepository {
         numeroDacte: data.numeroDacte,
         devolutivaSac: data.devolutivaSac,
         telefone: data.telefone,
-        responsavel: data.responsavel
+        responsavel: data.responsavel,
+        // Nome do usuário logado na intranet que abriu o card (alvo do aviso
+        // de conclusão).
+        quemCriou: data.quemCriou ?? null
       }
     });
 

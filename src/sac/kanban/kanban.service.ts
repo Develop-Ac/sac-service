@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { kanbanRepository, MinionEntrada } from './kanban.repository';
 import { MidiasService } from '../midias/midias.service';
+import { KanbanAvisosService } from './kanban-avisos.service';
+
+type Etapa = 'aguardando_atendimento' | 'em_analise' | 'finalizado';
 
 /**
  * Aceita `minion` como lista ou como objeto único (o front manda das duas formas).
@@ -25,7 +28,21 @@ export class kanbanService {
   constructor(
     private readonly repo: kanbanRepository,
     private readonly midias: MidiasService,
+    private readonly avisos: KanbanAvisosService,
   ) {}
+
+  /**
+   * Avisa quem abriu o card quando ele ENTRA em `finalizado` (não quando um
+   * card já concluído é apenas editado). Fire-and-forget: o card já está
+   * gravado e a promessa só resolve usuários; nunca volta erro para a rota.
+   */
+  private avisarSeFinalizou(antes: string | null | undefined, depois: string | null | undefined, id: string) {
+    if (depois !== 'finalizado' || antes === 'finalizado') return;
+    void this.repo
+      .findById(id)
+      .then((card) => (card ? this.avisos.cardFinalizado(card) : undefined))
+      .catch((e) => console.warn(`[avisos] card ${id} finalizado: ${(e as Error).message}`));
+  }
 
   async deleteKanban(id: string) {
     // Limpa os objetos no bucket antes de remover o card
@@ -77,11 +94,15 @@ export class kanbanService {
       else if (etapa === 'em_analise') result.em_analise.push(kCopy);
       else if (etapa === 'finalizado') result.finalizado.push(kCopy);
     }
+
+    console.log(result); 
     return result;
   }
 
-  async updateEtapa(id: string, etapa: 'aguardando_atendimento' | 'em_analise' | 'finalizado') {
+  async updateEtapa(id: string, etapa: Etapa) {
+    const anterior = await this.repo.findById(id);
     await this.repo.updateEtapa(id, etapa);
+    this.avisarSeFinalizou(anterior?.etapa, etapa, id);
     return { ok: true };
   }
 
@@ -102,6 +123,8 @@ export class kanbanService {
         // um update parcial (ex.: apenas a etapa) apagaria os anexos existentes.
         await this.midias.sincronizarEntradas(data.id, data.imagens);
         if (minions) await this.repo.salvarMinions(data.id, minions);
+        // O front conclui pelo PUT completo (solução + etapa), não pela rota de etapa.
+        this.avisarSeFinalizou(existing.etapa, data.etapa, data.id);
         return { ok: true, updated: true };
       }
     }
@@ -109,6 +132,10 @@ export class kanbanService {
     const created = await this.repo.create(data);
     await this.midias.sincronizarEntradas(created.id, data.imagens);
     if (minions) await this.repo.salvarMinions(created.id, minions);
+    // Fato gravado → avisa o setor Sac (sem await: fire-and-forget).
+    this.avisos.cardCriado(created);
+    // Card que já nasce concluído (raro) também avisa quem abriu.
+    this.avisarSeFinalizou(null, created.etapa, created.id);
     return { ok: true, created: true };
   }
 }

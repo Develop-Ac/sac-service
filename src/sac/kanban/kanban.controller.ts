@@ -27,6 +27,8 @@ class KanbanItemDto {
   devolutivaSac: string;
   telefone: string;
   responsavel: string;
+  /** Nome do usuário logado que abriu a solicitação (alvo do aviso de conclusão). */
+  quemCriou?: string;
   imagens: string[];
   /** Documentos do scan-service. Aceita lista ou objeto único no PUT; o GET devolve sempre lista. */
   minion: { docTypeLabel: string; descricao: string }[];
@@ -95,6 +97,7 @@ export class kanbanController {
           devolutivaSac: '',
           telefone: '(11) 99999-0000',
           responsavel: 'joao.silva',
+          quemCriou: 'João Silva',
           minion: [
             { docTypeLabel: 'N.I de Garantia', descricao: '1244' }
           ]
