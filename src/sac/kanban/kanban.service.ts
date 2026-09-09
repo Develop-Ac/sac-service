@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { kanbanRepository, MinionEntrada } from './kanban.repository';
 import { MidiasService } from '../midias/midias.service';
 import { KanbanAvisosService } from './kanban-avisos.service';
@@ -25,6 +25,8 @@ function normalizarMinions(valor: unknown): MinionEntrada[] | null {
 
 @Injectable()
 export class kanbanService {
+  private readonly logger = new Logger(kanbanService.name);
+
   constructor(
     private readonly repo: kanbanRepository,
     private readonly midias: MidiasService,
@@ -37,7 +39,11 @@ export class kanbanService {
    * gravado e a promessa só resolve usuários; nunca volta erro para a rota.
    */
   private avisarSeFinalizou(antes: string | null | undefined, depois: string | null | undefined, id: string) {
-    if (depois !== 'finalizado' || antes === 'finalizado') return;
+    if (depois !== 'finalizado' || antes === 'finalizado') {
+      if (depois === 'finalizado') this.logger.log(`card ${id} já estava finalizado — sem novo aviso`);
+      return;
+    }
+    this.logger.log(`card ${id}: ${antes ?? '(novo)'} → finalizado, avisando quem criou`);
     void this.repo
       .findById(id)
       .then((card) => (card ? this.avisos.cardFinalizado(card) : undefined))
@@ -110,6 +116,15 @@ export class kanbanService {
     // Converte timestamp para ISO-8601 se necessário
     if (data.data && typeof data.data === 'string' && /^\d+$/.test(data.data)) {
       data.data = new Date(Number(data.data)).toISOString();
+    }
+    // `data` vazio/inválido derrubaria o PUT inteiro no Prisma (DateTime): o
+    // front manda "" quando conclui um card recém-criado sem recarregar a
+    // tela. No update, ausente = mantém o valor; no create, assume agora.
+    if (data.data === '' || data.data === null || (typeof data.data === 'string' && Number.isNaN(Date.parse(data.data)))) {
+      delete data.data;
+    }
+    if (!data.id || !(await this.repo.findById(data.id))) {
+      data.data ??= new Date().toISOString();
     }
 
     // null = campo ausente no payload, então os minions atuais ficam como estão.

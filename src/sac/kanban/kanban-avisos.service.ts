@@ -33,6 +33,7 @@ export class KanbanAvisosService {
 
   /** Card novo → setor Sac. */
   cardCriado(card: CardParaAviso): void {
+    this.logger.log(`emitindo sac.kanban.criado card=${card.id} → setor ${SETOR_SAC}`);
     this.avisos.emitir('kanban.criado', {
       ref: card.id,
       setor: SETOR_SAC,
@@ -51,6 +52,7 @@ export class KanbanAvisosService {
       this.logger.warn(`card ${card.id} finalizado sem usuário para "${card.quemCriou ?? ''}" — aviso não emitido`);
       return;
     }
+    this.logger.log(`emitindo sac.kanban.finalizado card=${card.id} quemCriou="${card.quemCriou}" → usuarios ${usuarios.join(',')}`);
     this.avisos.emitir('kanban.finalizado', {
       ref: card.id,
       usuarios,
