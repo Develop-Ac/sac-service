@@ -28,7 +28,7 @@ export class MidiasController {
   @ApiOperation({
     summary: 'Envia anexos de um card para o bucket',
     description:
-      'Aceita imagem, áudio e vídeo. Campo multipart: `arquivos` (pode repetir para enviar vários).',
+      'Aceita imagem, áudio, vídeo e PDF. Campo multipart: `arquivos` (pode repetir para enviar vários).',
   })
   @ApiBody({
     schema: {

@@ -194,11 +194,19 @@ AWS_BUCKET_NAME=seu_bucket
 # OpenQuery / ERP Integration
 ERP_CONNECTION_STRING="Server=servidor;Database=database;User=user;Password=pass;"
 
+# erp-firebird-api (busca da venda do Celta nos atendimentos do SAC)
+ERP_API_URL="http://localhost:8014"
+ERP_API_TOKEN=seu_token
+ERP_API_TIMEOUT_MS=15000 # opcional
+
 # Security
 JWT_SECRET=seu_jwt_secret_muito_seguro
 BCRYPT_ROUNDS=12
 
-# Application Token Middleware
+# x-app-token exigido em GET /kanban/venda-celta e nas rotas da linha do tempo
+# (/kanban/:id/atualizacoes, /kanban/atualizacoes/:id), igual ao SAC_SERVICE_TOKEN do front;
+# vazio = essas rotas respondem 401. No PUT /kanban e no PUT /kanban/etapa/:id o autor do
+# movimento só é gravado com o token certo (sai do x-user-id, nunca do corpo).
 APP_TOKEN=seu_token_de_aplicacao
 ```
 

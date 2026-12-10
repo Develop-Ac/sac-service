@@ -19,7 +19,7 @@ import type { UploadedFileData } from '../types/uploaded-file';
  *
  * Consome as partes multipart, materializa cada arquivo em memória e publica
  * o resultado em `req.files`, que é de onde o decorator `@UploadedFiles()`
- * do Nest lê os valores.
+ * do Nest lê os valores. Os campos de texto vão para `req.body` (`@Body()`).
  */
 export function FastifyFilesInterceptor(
   fieldName: string,
@@ -37,9 +37,17 @@ export function FastifyFilesInterceptor(
       }
 
       const arquivos: UploadedFileData[] = [];
+      const campos: Record<string, unknown> = {};
 
       try {
-        for await (const parte of req.files()) {
+        for await (const parte of req.parts()) {
+          // Campo de texto do formulário: vai para `req.body` (lido por `@Body()`).
+          if (parte.type === 'field') {
+            campos[parte.fieldname] = parte.value;
+            continue;
+          }
+
+
           // Ignora campos de arquivo com outro nome, preservando o
           // comportamento do FilesInterceptor (que filtra por fieldname).
           if (parte.fieldname !== fieldName) {
@@ -72,6 +80,7 @@ export function FastifyFilesInterceptor(
       // método do protótipo do Request; atribuir aqui apenas a sombreia nesta
       // requisição, cujo stream multipart já foi totalmente consumido.
       (req as unknown as { files: UploadedFileData[] }).files = arquivos;
+      req.body = campos;
 
       return next.handle();
     }

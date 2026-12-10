@@ -51,8 +51,12 @@ export class MidiasService {
 
   // ---------------------------------------------------------------- upload
 
-  /** Upload multipart (imagem, áudio ou vídeo) vindo do controller. */
-  async enviarArquivos(kanbanId: string, arquivos: UploadedFileData[]): Promise<Midia[]> {
+  /** Upload multipart (imagem, áudio, vídeo ou PDF); com `atualizacaoId` o arquivo fica na postagem. */
+  async enviarArquivos(
+    kanbanId: string,
+    arquivos: UploadedFileData[],
+    atualizacaoId?: number,
+  ): Promise<Midia[]> {
     if (!arquivos?.length) {
       throw new BadRequestException('Nenhum arquivo enviado no campo "arquivos".');
     }
@@ -60,15 +64,34 @@ export class MidiasService {
       throw new NotFoundException(`Card de SAC "${kanbanId}" não encontrado.`);
     }
 
+    // Confere a lista inteira antes do primeiro envio: um arquivo recusado no meio
+    // deixaria os anteriores no bucket sem linha no banco.
+    for (const arquivo of arquivos) this.conferir(arquivo.buffer, arquivo.mimetype, arquivo.originalname);
+
     const rows: NovaMidiaRow[] = [];
     for (const arquivo of arquivos) {
-      rows.push(
-        await this.enviarBuffer(kanbanId, arquivo.buffer, arquivo.mimetype, arquivo.originalname),
-      );
+      const row = await this.enviarBuffer(kanbanId, arquivo.buffer, arquivo.mimetype, arquivo.originalname);
+      rows.push({ ...row, atualizacaoId: atualizacaoId ?? null });
     }
 
     const criadas = await this.repo.criarMuitas(rows);
     return Promise.all(criadas.map((row) => this.resolver(row as LinhaMidia)));
+  }
+
+  /** Tipo do arquivo, ou erro se não for imagem, áudio, vídeo ou PDF ou passar do limite. */
+  private conferir(buffer: Buffer, mimeType: string, nomeOriginal?: string | null): TipoMidia {
+    const tipo = classificarTipo(mimeType, nomeOriginal);
+    if (!tipoPermitido(tipo)) {
+      throw new BadRequestException(
+        `Tipo de arquivo não suportado (${nomeOriginal || mimeType || 'desconhecido'}). Aceitos: imagem, áudio, vídeo e PDF.`,
+      );
+    }
+    if (buffer.length > this.maxBytes) {
+      throw new PayloadTooLargeException(
+        `Arquivo excede o limite de ${Math.round(this.maxBytes / 1024 / 1024)}MB.`,
+      );
+    }
+    return tipo;
   }
 
   /**
@@ -81,17 +104,7 @@ export class MidiasService {
     mimeType: string,
     nomeOriginal?: string | null,
   ): Promise<NovaMidiaRow> {
-    const tipo = classificarTipo(mimeType, nomeOriginal);
-    if (!tipoPermitido(tipo)) {
-      throw new BadRequestException(
-        `Tipo de arquivo não suportado (${mimeType || 'desconhecido'}). Aceitos: imagem, áudio e vídeo.`,
-      );
-    }
-    if (buffer.length > this.maxBytes) {
-      throw new PayloadTooLargeException(
-        `Arquivo excede o limite de ${Math.round(this.maxBytes / 1024 / 1024)}MB.`,
-      );
-    }
+    const tipo = this.conferir(buffer, mimeType, nomeOriginal);
 
     const nome = nomeOriginal
       ? nomeSeguro(nomeOriginal)
@@ -99,7 +112,11 @@ export class MidiasService {
     const key = `kanban/${kanbanId}/${randomUUID()}-${nome}`;
 
     await this.s3.ensureBucket(this.bucket);
-    await this.s3.putObject(key, buffer, mimeType || 'application/octet-stream', this.bucket);
+    // O objeto só vai com o mime do cliente quando o próprio mime confirma o tipo aceito
+    // (e nunca SVG, que roda script). Aceito só pela extensão (ex.: text/html chamado
+    // x.pdf) vai como octet-stream, para a URL do bucket não abrir HTML.
+    const mimeConfirma = !!mimeType && classificarTipo(mimeType) === tipo && !/svg/i.test(mimeType);
+    await this.s3.putObject(key, buffer, mimeConfirma ? mimeType : 'application/octet-stream', this.bucket);
 
     return {
       kanbanId,
@@ -134,6 +151,21 @@ export class MidiasService {
     return mapa;
   }
 
+  /** Arquivos de várias postagens de uma vez, agrupados por postagem. */
+  async listarPorAtualizacoes(atualizacaoIds: number[]): Promise<Map<number, Midia[]>> {
+    const rows = await this.repo.listarPorAtualizacoes(atualizacaoIds);
+    const resolvidas = await Promise.all(rows.map((row) => this.resolver(row)));
+
+    const mapa = new Map<number, Midia[]>();
+    for (const midia of resolvidas) {
+      const id = midia.atualizacaoId as number;
+      const lista = mapa.get(id);
+      if (lista) lista.push(midia);
+      else mapa.set(id, [midia]);
+    }
+    return mapa;
+  }
+
   /** URL pré-assinada avulsa, validando que o objeto existe. */
   async gerarUrlPorKey(key: string): Promise<{ key: string; url: string; expiraEm: number }> {
     if (!key?.trim()) throw new BadRequestException('Parâmetro "key" é obrigatório.');
@@ -161,6 +193,7 @@ export class MidiasService {
     return {
       id: row.id,
       kanbanId: row.kanban_id,
+      atualizacaoId: row.atualizacao_id ?? null,
       tipo: (row.tipo || classificarTipo(row.mime_type, row.nome)) as TipoMidia,
       storage,
       mimeType: row.mime_type ?? null,
@@ -181,6 +214,13 @@ export class MidiasService {
     await this.apagarObjeto(row);
     await this.repo.removerPorId(id);
     return { ok: true };
+  }
+
+  /** Remove banco + bucket dos arquivos de uma postagem. */
+  async removerDaAtualizacao(atualizacaoId: number): Promise<void> {
+    const rows = await this.repo.listarPorAtualizacoes([atualizacaoId]);
+    for (const row of rows) await this.apagarObjeto(row);
+    await this.repo.removerPorAtualizacao(atualizacaoId);
   }
 
   /** Apaga o objeto no bucket; falha aqui não deve travar a remoção no banco. */
@@ -280,9 +320,9 @@ export class MidiasService {
     if (novas.length > 0) await this.repo.criarMuitas(novas);
   }
 
-  /** Remove banco + bucket de todas as mídias do card (usado ao excluir o card). */
+  /** Remove banco + bucket de todas as mídias do card, inclusive das postagens (usado ao excluir o card). */
   async removerTodasDoKanban(kanbanId: string): Promise<void> {
-    const rows = await this.repo.listarPorKanban(kanbanId);
+    const rows = await this.repo.listarTodasPorKanban(kanbanId);
     for (const row of rows) await this.apagarObjeto(row);
     await this.repo.removerPorKanban(kanbanId);
   }

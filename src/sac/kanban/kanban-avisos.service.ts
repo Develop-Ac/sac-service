@@ -60,10 +60,39 @@ export class KanbanAvisosService {
     });
   }
 
+  /**
+   * Postagem na linha do tempo. Quem abriu postou → setor Sac; outra pessoa
+   * postou → quem abriu (sem usuário em sis_usuarios, não emite). `ref` leva o
+   * id da postagem para cada uma gerar o seu aviso.
+   */
+  async postagem(card: CardParaAviso, postagem: { id: number; autor: string | null; texto: string }): Promise<void> {
+    const ref = `${card.id}:${postagem.id}`;
+    const vars = {
+      ...this.vars(card),
+      autor: texto(postagem.autor),
+      texto: texto(postagem.texto, '(arquivo)').slice(0, 140),
+    };
+    const mesmoNome = (a?: string | null, b?: string | null) =>
+      !!a?.trim() && a.trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
+    if (mesmoNome(postagem.autor, card.quemCriou)) {
+      this.logger.log(`emitindo sac.kanban.postagem.sac card=${card.id} → setor ${SETOR_SAC}`);
+      this.avisos.emitir('kanban.postagem.sac', { ref, setor: SETOR_SAC, vars });
+      return;
+    }
+    const usuarios = await this.usuariosPorNome(card.quemCriou);
+    if (!usuarios.length) {
+      this.logger.warn(`postagem ${ref} sem usuário para "${card.quemCriou ?? ''}" — aviso não emitido`);
+      return;
+    }
+    this.logger.log(`emitindo sac.kanban.postagem.quem_abriu card=${card.id} → usuarios ${usuarios.join(',')}`);
+    this.avisos.emitir('kanban.postagem.quem_abriu', { ref, usuarios, vars });
+  }
+
   private vars(card: CardParaAviso) {
     return {
       id: card.id,
-      titulo: texto(card.title, 'Solicitação'),
+      titulo: texto(card.title, 'Atendimento'),
       cliente: texto(card.cliente),
       solucao: texto(card.solucao),
       quemCriou: texto(card.quemCriou),

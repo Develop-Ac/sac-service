@@ -387,52 +387,76 @@ model gar_historico_garantias {
 }
 
 model sac_kanban {
-  id                 String               @id
-  data               DateTime             @db.Timestamptz(6)
-  tipo               String?
-  custo              String?
-  title              String?
-  venda              String?
-  cliente            String?
-  solucao            String?
-  vendedor           String?
-  createdAt          BigInt
-  reclamacao         String?
-  dataSolucao        String?
-  itemReclamado      String?
-  dptoResponsavel    String?
-  etapa              String
-  updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
-  imagem             String?
-  devolucao          String?
-  notaOuCupomFiscal  String?
-  notaDevolucao      String?
-  credito            String?
-  numeroDacte        String?
-  devolutivaSac      String?
-  responsavel        String?              @db.VarChar(255)
-  telefone           String?              @db.VarChar(20)
-  quemCriou          String?
+  id                      String                    @id
+  data                    DateTime                  @db.Timestamptz(6)
+  tipo                    String?
+  custo                   String?
+  title                   String?
+  venda                   String?
+  cliente                 String?
+  solucao                 String?
+  vendedor                String?
+  createdAt               BigInt
+  reclamacao              String?
+  dataSolucao             String?
+  itemReclamado           String?
+  dptoResponsavel         String?
+  etapa                   String
+  updatedAt               DateTime                  @updatedAt @db.Timestamptz(6)
+  imagem                  String?
+  devolucao               String?
+  notaOuCupomFiscal       String?
+  notaDevolucao           String?
+  credito                 String?
+  numeroDacte             String?
+  devolutivaSac           String?
+  responsavel             String?                   @db.VarChar(255)
+  freteIda                String?                   @db.VarChar(255)
+  freteVolta              String?                   @db.VarChar(255)
+  dataVenda               DateTime?                 @db.Date
+  itensReclamados         Json?
+  notasDevolucao          Json?
+  telefone                String?                   @db.VarChar(20)
+  quemCriou               String?
+  sac_kanban_imagens      sac_kanban_imagens[]
+  sac_kanban_minion       sac_kanban_minion[]
+  sac_kanban_atualizacoes sac_kanban_atualizacoes[]
+}
+
+/// Linha do tempo do atendimento: `postagem` (texto e arquivos de quem atende) ou `movimento` (troca de etapa).
+model sac_kanban_atualizacoes {
+  id                 Int                  @id @default(autoincrement())
+  kanban_id          String
+  tipo               String               @db.VarChar(20)
+  texto              String               @default("")
+  autor              String?              @db.VarChar(255)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  sac_kanban         sac_kanban           @relation(fields: [kanban_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   sac_kanban_imagens sac_kanban_imagens[]
-  sac_kanban_minion  sac_kanban_minion[]
+
+  @@index([kanban_id], map: "ix_sac_kanban_atualizacoes_kanban")
 }
 
 /// Anexos do card de SAC. Apesar do nome legado, guarda imagem, áudio e vídeo.
 /// `imagem` guarda a key no bucket quando storage = 's3'; o base64/URL bruto nos demais casos.
 model sac_kanban_imagens {
-  id         Int        @id @default(autoincrement())
-  kanban_id  String
-  imagem     String
-  created_at DateTime?  @default(now()) @db.Timestamptz(6)
-  storage    String     @default("base64")
-  tipo       String     @default("imagem")
-  mime_type  String?
-  nome       String?
-  tamanho    Int?
-  bucket     String?
-  sac_kanban sac_kanban @relation(fields: [kanban_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                      Int                      @id @default(autoincrement())
+  kanban_id               String
+  imagem                  String
+  created_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  storage                 String                   @default("base64")
+  tipo                    String                   @default("imagem")
+  mime_type               String?
+  nome                    String?
+  tamanho                 Int?
+  bucket                  String?
+  /// Postagem da linha do tempo dona do arquivo; nulo = anexo da abertura.
+  atualizacao_id          Int?
+  sac_kanban              sac_kanban               @relation(fields: [kanban_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sac_kanban_atualizacoes sac_kanban_atualizacoes? @relation(fields: [atualizacao_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([kanban_id], map: "ix_sac_kanban_imagens_kanban")
+  @@index([atualizacao_id], map: "ix_sac_kanban_imagens_atualizacao")
 }
 
 model sis_permissoes {

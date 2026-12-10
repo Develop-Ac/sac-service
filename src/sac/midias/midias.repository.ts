@@ -13,15 +13,18 @@ export interface NovaMidiaRow {
   nome?: string | null;
   tamanho?: number | null;
   bucket?: string | null;
+  /** Postagem da linha do tempo; ausente = anexo da abertura. */
+  atualizacaoId?: number | null;
 }
 
 @Injectable()
 export class MidiasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Anexos da abertura (sem postagem). */
   async listarPorKanban(kanbanId: string) {
     return this.prisma.sac_kanban_imagens.findMany({
-      where: { kanban_id: kanbanId },
+      where: { kanban_id: kanbanId, atualizacao_id: null },
       orderBy: { id: 'asc' },
     });
   }
@@ -29,7 +32,23 @@ export class MidiasRepository {
   async listarPorKanbanIds(kanbanIds: string[]) {
     if (kanbanIds.length === 0) return [];
     return this.prisma.sac_kanban_imagens.findMany({
-      where: { kanban_id: { in: kanbanIds } },
+      where: { kanban_id: { in: kanbanIds }, atualizacao_id: null },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  /** Todos os arquivos do atendimento, inclusive os das postagens. */
+  async listarTodasPorKanban(kanbanId: string) {
+    return this.prisma.sac_kanban_imagens.findMany({
+      where: { kanban_id: kanbanId },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  async listarPorAtualizacoes(atualizacaoIds: number[]) {
+    if (atualizacaoIds.length === 0) return [];
+    return this.prisma.sac_kanban_imagens.findMany({
+      where: { atualizacao_id: { in: atualizacaoIds } },
       orderBy: { id: 'asc' },
     });
   }
@@ -51,6 +70,7 @@ export class MidiasRepository {
           nome: row.nome ?? null,
           tamanho: row.tamanho ?? null,
           bucket: row.bucket ?? null,
+          atualizacao_id: row.atualizacaoId ?? null,
         },
       });
       criadas.push(criada);
@@ -66,11 +86,16 @@ export class MidiasRepository {
     return this.prisma.sac_kanban_imagens.deleteMany({ where: { kanban_id: kanbanId } });
   }
 
-  /** Remove só as linhas cujo id não está na lista informada. */
+  async removerPorAtualizacao(atualizacaoId: number) {
+    return this.prisma.sac_kanban_imagens.deleteMany({ where: { atualizacao_id: atualizacaoId } });
+  }
+
+  /** Remove só os anexos da abertura cujo id não está na lista informada. */
   async removerForaDaLista(kanbanId: string, idsMantidos: number[]) {
     return this.prisma.sac_kanban_imagens.deleteMany({
       where: {
         kanban_id: kanbanId,
+        atualizacao_id: null,
         ...(idsMantidos.length > 0 ? { id: { notIn: idsMantidos } } : {}),
       },
     });

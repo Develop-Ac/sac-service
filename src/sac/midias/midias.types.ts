@@ -1,7 +1,7 @@
 // src/sac/midias/midias.types.ts
 
 /** Categoria derivada do mime-type do anexo. */
-export type TipoMidia = 'imagem' | 'audio' | 'video' | 'arquivo';
+export type TipoMidia = 'imagem' | 'audio' | 'video' | 'pdf' | 'arquivo';
 
 /** Como o conteúdo está guardado na coluna `imagem`. */
 export type StorageMidia = 's3' | 'base64' | 'url';
@@ -10,6 +10,8 @@ export type StorageMidia = 's3' | 'base64' | 'url';
 export interface Midia {
   id: number;
   kanbanId: string;
+  /** Postagem da linha do tempo dona do arquivo; null = anexo da abertura. */
+  atualizacaoId: number | null;
   tipo: TipoMidia;
   storage: StorageMidia;
   mimeType: string | null;
@@ -27,6 +29,7 @@ const EXTENSOES_POR_TIPO: Record<Exclude<TipoMidia, 'arquivo'>, string[]> = {
   imagem: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif'],
   audio: ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'webm', 'opus', 'amr'],
   video: ['mp4', 'webm', 'mov', 'avi', 'mkv', 'm4v', '3gp', 'mpeg', 'mpg'],
+  pdf: ['pdf'],
 };
 
 export function classificarTipo(mimeType?: string | null, nome?: string | null): TipoMidia {
@@ -34,6 +37,7 @@ export function classificarTipo(mimeType?: string | null, nome?: string | null):
   if (mime.startsWith('image/')) return 'imagem';
   if (mime.startsWith('audio/')) return 'audio';
   if (mime.startsWith('video/')) return 'video';
+  if (mime === 'application/pdf') return 'pdf';
 
   const ext = (nome || '').split('.').pop()?.toLowerCase() ?? '';
   if (ext) {
@@ -44,9 +48,9 @@ export function classificarTipo(mimeType?: string | null, nome?: string | null):
   return 'arquivo';
 }
 
-/** Só imagem, áudio e vídeo entram no bucket do SAC. */
+/** Só imagem, áudio, vídeo e PDF entram no bucket do SAC. */
 export function tipoPermitido(tipo: TipoMidia): boolean {
-  return tipo === 'imagem' || tipo === 'audio' || tipo === 'video';
+  return tipo !== 'arquivo';
 }
 
 /**
@@ -121,6 +125,7 @@ export function extensaoPorMime(mimeType: string): string {
     'video/x-msvideo': 'avi',
     'video/x-matroska': 'mkv',
     'video/3gpp': '3gp',
+    'application/pdf': 'pdf',
   };
   return mapa[mimeType.toLowerCase()] || mimeType.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'bin';
 }
