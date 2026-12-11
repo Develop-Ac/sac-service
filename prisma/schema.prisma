@@ -410,13 +410,13 @@ model sac_kanban {
   credito                 String?
   numeroDacte             String?
   devolutivaSac           String?
-  responsavel             String?                   @db.VarChar(255)
-  freteIda                String?                   @db.VarChar(255)
-  freteVolta              String?                   @db.VarChar(255)
+  responsavel             String?
+  freteIda                String?
+  freteVolta              String?
   dataVenda               DateTime?                 @db.Date
   itensReclamados         Json?
   notasDevolucao          Json?
-  telefone                String?                   @db.VarChar(20)
+  telefone                String?
   quemCriou               String?
   sac_kanban_imagens      sac_kanban_imagens[]
   sac_kanban_minion       sac_kanban_minion[]
